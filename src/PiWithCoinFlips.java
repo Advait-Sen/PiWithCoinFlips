@@ -1,16 +1,19 @@
 import java.util.Random;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiConsumer;
 
-import static java.lang.Double.doubleToLongBits;
-import static java.lang.Double.longBitsToDouble;
-
 public class PiWithCoinFlips {
-    public static final int MAX_RUN_LENGTH = 100000;
-    public static final int RUN_COUNT = 1000000000;
+    /**
+     * {@code 10000} is the best value for this parameter. It results in 99.2% of runs terminating
+     * (and 0.8% of runs being too long to be worth finishing)
+     */
+    public static final int MAX_RUN_LENGTH = 10000;
+    public static final int RUN_COUNT = 100000000;
 
     public static final boolean MULTITHREADED = true;
+    /**
+     * {@code 1000} threads might be faster, but it causes my pc to hang.
+     * It's worth trying to find a middle point between 100 and 1000 that works better, at some point
+     */
     public static final int THREAD_COUNT = 100;
 
 
@@ -60,12 +63,13 @@ public class PiWithCoinFlips {
 
         int batchSize = RUN_COUNT / THREAD_COUNT;
 
-        AtomicInteger runs = new AtomicInteger();
-        AtomicLong ratioSumAsLong = new AtomicLong(doubleToLongBits(0.0));
+        Data data = new Data();
 
         BiConsumer<Double, Integer> updater = (rs, r) -> {
-            runs.addAndGet(r);
-            ratioSumAsLong.set(doubleToLongBits(rs + longBitsToDouble(ratioSumAsLong.get())));
+            synchronized (data) {
+                data.runs += r;
+                data.ratioSum += rs;
+            }
         };
 
         long startTime = System.nanoTime();
@@ -87,12 +91,12 @@ public class PiWithCoinFlips {
 
         double timeTaken = ((double) (endTime - startTime)) / 1e9;
 
-        double averageRatio = longBitsToDouble(ratioSumAsLong.get()) / runs.get();
+        double averageRatio = data.ratioSum / data.runs;
 
         System.out.println("Multithreaded (" + THREAD_COUNT + " threads):");
         System.out.println("piValue = " + (averageRatio * 4));
         System.out.println("timeTaken = " + timeTaken + "s");
-        System.out.println("Usable runs: " + ((double) runs.get() / RUN_COUNT * 100) + "% of " + RUN_COUNT);
+        System.out.println("Usable runs: " + ((double) data.runs / RUN_COUNT * 100) + "% of " + RUN_COUNT);
     }
 }
 
@@ -166,4 +170,9 @@ class CoinFlipRun implements Runnable {
     public boolean usable() {
         return usable;
     }
+}
+
+class Data {
+    public int runs = 0;
+    public double ratioSum = 0;
 }
