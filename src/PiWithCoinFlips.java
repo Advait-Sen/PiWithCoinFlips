@@ -66,6 +66,7 @@ public class PiWithCoinFlips {
         Data data = new Data();
 
         BiConsumer<Double, Integer> updater = (rs, r) -> {
+            //This doesn't lead to livelock, since the data is computed in parallel, before calling this method
             synchronized (data) {
                 data.runs += r;
                 data.ratioSum += rs;
@@ -133,7 +134,7 @@ class CoinFlipBatch extends Thread {
 class CoinFlipRun implements Runnable {
     private final Random random;
 
-    private int headCount = 0, flipCount = 1;
+    private int headCount = 0, flipCount = 0;
     private boolean usable = false;
 
     public CoinFlipRun(Random random) {
@@ -172,6 +173,15 @@ class CoinFlipRun implements Runnable {
     }
 }
 
+/**
+ * This class is the epitome of how to make something thread-unsafe, but because I'm handling it carefully it works.
+ * <p>
+ * It was created so that its data could be modified by multiple threads calling lambdas and such.
+ * <p>
+ * The correct thing to do would be to use synchronised getters and setters on private methods
+ * <p>
+ * But it's simpler to just use a lock on the object when it's used.
+ */
 class Data {
     public int runs = 0;
     public double ratioSum = 0;
